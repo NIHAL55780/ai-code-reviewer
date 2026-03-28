@@ -6,6 +6,20 @@ function App() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
+  const [language , setLanguage] = useState("javascript");
+  
+  const handleCopy = () => {
+    if (!result?.improvedCode) return;
+
+    navigator.clipboard.writeText(result.improvedCode);
+    alert("Copied to clipboard!");
+  };
+
+  const handleClear = () => {
+    setCode("");
+    setResult(null);
+    setError(null);
+  };
 
   const handleAnalyze = async () => {
     if (!code.trim()) {
@@ -18,18 +32,21 @@ function App() {
 
     try {
       setLoading(true);
-
-      const response = await fetch("http://localhost:5000/api/review", {
+      console.log("API URL:", import.meta.env.VITE_API_URL);
+      setResult(null);
+      const response = await fetch(`${import.meta.env.VITE_API_URL}/api/review`, {
         method: "POST",
         headers: {
           "Content-Type": "application/json"
         },
         body: JSON.stringify({
           code,
-          language: "javascript"
+          language: language
         })
       });
-
+      if (!response.ok) {
+      throw new Error("API request failed");
+      }
       const data = await response.json();
 
       if (!data.success) {
@@ -47,6 +64,7 @@ function App() {
   };
 
   return (
+    
     <div
       style={{
         maxWidth: "900px",
@@ -59,12 +77,24 @@ function App() {
       }}
     >
       <h1 style={{ textAlign: "center" }}>Code Review Assistant</h1>
-
+      
       {/* Editor */}
       <div style={{ marginTop: "20px" }}>
+        <div style = {{marginTop:"20px"}}>
+        <label> Select Language: </label>
+        <select value ={language}
+        onChange={(e) => setLanguage(e.target.value)}
+        style = {{padding:"5px",marginLeft:"10px",borderRadius:"4px"}}
+        >
+          <option value="javascript">JavaScript</option>
+          <option value="python">Python</option>
+          <option value="java">Java</option>
+          <option value="csharp">C#</option>
+        </select>
+        </div>
         <Editor
           height="400px"
-          language="javascript"
+          language={language}
           value={code}
           onChange={(value) => setCode(value || "")}
           theme="vs-dark"
@@ -85,6 +115,16 @@ function App() {
         >
           {loading ? "Analyzing..." : "Analyze Code"}
         </button>
+        <button
+          onClick={handleClear}
+          style={{
+            padding: "10px 20px",
+            marginLeft: "10px",
+            cursor: "pointer"
+          }}
+        >
+          Clear
+      </button>
       </div>
 
       {/* Error */}
@@ -110,21 +150,33 @@ function App() {
           <h2>Critical Issues 🔴</h2>
           <ul>
             {result.issues.critical.map((item, i) => (
-              <li key={i} style={{ color: "red" }}>{item}</li>
-            ))}
+            <li key={i} style={{ color: "red" }}>
+            {typeof item === "string"
+            ? item
+            : `${item.description} (${item.severity})`}
+            </li>
+          ))}
           </ul>
 
           <h2>Major Issues 🟠</h2>
           <ul>
-            {result.issues.major.map((item, i) => (
-              <li key={i} style={{ color: "orange" }}>{item}</li>
-            ))}
+            {result.issues.critical.map((item, i) => (
+              <li key={i} style={{ color: "orange" }}>
+              {typeof item === "string"
+              ? item
+              : `${item.description} (${item.severity})`}
+              </li>
+              ))}
           </ul>
 
           <h2>Minor Issues 🟡</h2>
           <ul>
-            {result.issues.minor.map((item, i) => (
-              <li key={i} style={{ color: "goldenrod" }}>{item}</li>
+            {result.issues.critical.map((item, i) => (
+            <li key={i} style={{ color: "yellow" }}>
+            {typeof item === "string"
+            ? item
+            : `${item.description} (${item.severity})`}
+            </li>
             ))}
           </ul>
 
@@ -143,8 +195,19 @@ function App() {
               borderRadius: "8px"
             }}
           >
+            
             {result.improvedCode}
           </pre>
+          <button
+              onClick={handleCopy}
+              style={{
+                marginTop: "10px",
+                padding: "8px 15px",
+                cursor: "pointer"
+              }}
+            >
+              Copy Code
+            </button>
         </div>
       )}
     </div>
